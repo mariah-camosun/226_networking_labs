@@ -1,7 +1,9 @@
 from django.contrib import admin
 
 # Register your models here.
-from .models import Tile, Player
+from .models import BoardData, BoardRow, PlayerData, TileData
 
-admin.site.register(Tile)
-admin.site.register(Player)
+admin.site.register(BoardData)
+admin.site.register(BoardRow)
+admin.site.register(PlayerData)
+admin.site.register(TileData)

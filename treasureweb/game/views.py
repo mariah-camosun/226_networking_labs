@@ -2,29 +2,51 @@ from django.shortcuts import render
 from django.http import HttpResponse
 from django.urls import reverse_lazy
 from django.views.generic.edit import CreateView, UpdateView
-from .cls import Board, Player
-from .models import Tile, Player
-from .cls import Tile
+from .cls import Board, Player, Tile
+from .cls. CustExcept import  RetrievalError
+from .models import BoardData, BoardRow, PlayerData, TileData
 # Create your views here.
 
-def welcome(request):
-    return HttpResponse("<h3 class='h3' style='text-align: center; margin-top: 50px;'>Welcome! Do you want to be <a href='' >Player One</a> or <a href=''>Player Two</a>?</h3>")
+# ===============DATABASE CHANGES=====================
+# ====================================================
+# ~~~~~~~~~~~~BOARD~~~~~~~~~~~~~~~~
+def create_game():
+    board = Board.Board(10, 5, 4)
+    return BoardData.create_game( board )
 
-def get_player(request, player_id):
-    players = Player.objects.filter(pk=player_id)
-    if len(players) == 1:
-        player = players[0]
-        return HttpResponse( f'Player {player.name} is at row {player.row} and col {player.col}')
-    else:
-        return HttpResponse( 'No such player')
+def get_board():
+    board = BoardData.objects.all()
 
-def get_all_players():
-    return Player.objects.all()
+    if not board:
+        raise RetrievalError( 'No Current Game')
+        return
+    elif len( board ) > 1:
+        raise RetrievalError( "Could not identify game")
+        return
 
-def update_player_position(player, row, col, score):
-    player.row = row
-    player.col = col
-    player.save()
+    return board
+
+def get_players():
+        players = PlayerData.objects.all()
+
+        if (not players or len( players ) < 2 ):
+            raise RetrievalError( 'Missing players')
+        elif len( players ) > 2:
+            raise RetrievalError( 'Could not identify players')
+        return players
+
+def get_player(symbol):
+        players = PlayerData.objects.filter( symbol=symbol ) 
+
+        if (not players or len( players ) < 1 ):
+            raise RetrievalError( 'Missing player')
+        elif len( players ) > 1:
+            raise RetrievalError( 'Could not identify player')
+        return players[0]      
+
+def update_player_position(symbol, x, y):
+    player = get_player( symbol )
+    player.move( col, row)
     return player
 
 def update_player_score(player, score):
@@ -32,57 +54,26 @@ def update_player_score(player, score):
     player.save()
     return player
 
-def get_all_players(request):
-    players = get_all_players()
-    result = ''
-    for player in players:
-        result += str(player) + '<br>'
-    return HttpResponse(result)
+def play_game_as(self):
+    pass
 
-def create_or_update_player_at(name, row, col):
-    players = Player.objects.filter(name=name)
-    if (players and players.len()==0):
-        update_player_position(players[0], row, col)
-        return True
-    elif (players):
-        return False
-    else:
-        Player.create_player_at(name, row, col).save()
-        player = ( Player.objects.filter(name=name) )[0]
-        return True
+# ===============WEBSITE DISPLAY======================
+# ====================================================
+# ~~~~~~~~~~~~PAGES~~~~~~~~~~~~~~~~
+def welcome(request):
+    # build HTTP for player number ask (header)
+    create_game()
 
-def create_player_at(request, name, row, col):
-    if create_or_update_player_at(name, row, col):
-        return HttpResponse( f'Player {player.name} created at row {player.row}, col {player.col} <br> score = {player.score}')
-    else:
-        return HttpResponse( 'Problem Finding Player' )
+    out = "<h3 class='h3' style='text-align: center; margin-top: 50px;'>"
+    out += "Welcome! Do you want to be "
+    out += "<a href='/game/player/display/1/'>Player One</a>"
+    out +=" or " 
+    out += "<a href='/game/player/display/2/'>Player Two</a>"
+    out += "?</h3>"
 
+    build_game_frame( out )
 
-def create_game(self):
-    board = Board.Board(10, 5, 4)
-    players = board.get_players()
-    p1 = players[0]
-    p2 = players[1]
-    board_str = str(board)
-    board_str += "<br>"
-    board_str += "Player 1 Score " + (str)(p1.get_score())
-    board_str += "<br>"
-    board_str += "Player 2 Score " + (str)(p2.get_score())
-    create_player_at( "One", p1.get_name(), p1.get_coords()[0], p1.get_coords()[1] )
-    create_player_at( "Two", p2.get_name(), p2.get_coords()[0], p2.get_coords()[1] )
-    output = "<div style='align-content: center; height: 100vh;'><h4 class='h4' style='text-align: center; margin-top: -4em;'>New game started!</h4>"
-    # output += "<br>"
-    output += "<p style='font-family: monospace; text-align: center; margin-top: 30px;'>"
-    output += board_str
-    output += "</p></div>"
-    return HttpResponse( output )
-
-def get_board():
-    board = Board.objects.all()
-    if board.len() > 1:
-        return HttpResponse( 'Problem Retrieving Gameboard')
-    else:
-        return board
+    return HttpResponse( out )
 
 def join_game(self):
     board = get_board()
@@ -103,11 +94,61 @@ def join_game(self):
     output += "</div>"
     return HttpResponse( output )
 
-def play_game_as(self):
+def get_player_display(request, symbol):
+    try:
+        player = get_player(symbol)
+        header_text = f"Player {player.get_name()}"
+    except RetrievalError as e:
+        header_text = f'{e}'
+    
+    return HttpResponse( build_game_frame(header_text, symbol) )
+
+def move_player(request):
     pass
 
-class UpdatePlayer(UpdateView):
-    model = Player
-    fields = ['row', 'col', 'score']
-    success_url = reverse_lazy('players')
+# ~~~~~~~~~~~~HELPERS~~~~~~~~~~~~~~~~
+def build_game_parag():
+    board = get_board()
+    players = get_players()
+    p1 = players[0]
+    p2 = players[1]
 
+    out = "<p style='font-family: monospace; text-align: center; margin-top: 30px;'>"
+    out += str( board )
+    out += "<br>"
+    out += "Player One Score " + (str)(p1.get_score())
+    out += "<br>"
+    out += "Player Two Score " + (str)(p2.get_score())
+    out += "</p>"
+
+    return out
+
+def build_game_frame( header_text, player_symbol=None ):
+    output = "<div style='align-content: center; height: 100vh;'>"
+    output += f"<h4 class='h4' style='text-align: center; margin-top: -4em;'>"
+    output += f"{header_text}</h4>"
+
+    try:
+        output += build_game_parag()
+    except RetrievalError as e:
+        output +=  str(e)
+
+    if (player_symbol):
+        output += get_buttons( player_symbol )
+    output += "</div>"
+    return output    
+
+def get_buttons( symbol ):
+    out = "<div>"
+    out += "<button>Up</button>"
+    out += "<br>"
+    out += "<button>Right</button>"
+    out += f"<p> {symbol} </p>"
+    out += "<button>Left</button>"
+    out += "<br>"
+    out += "<button>Down</button>"
+    out += "</div>"
+
+    return out
+
+#  HttpResponse( 'Problem Retrieving Gameboard')
