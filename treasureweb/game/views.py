@@ -3,16 +3,16 @@ from django.http import HttpResponse
 from django.urls import reverse_lazy
 from django.views.generic.edit import CreateView, UpdateView
 from .cls import Board, Player, Tile
-from .cls. CustExcept import  RetrievalError
+from .cls. CustExcept import  RetrievalError, InvalidMoveError
 from .models import BoardData, BoardRow, PlayerData, TileData
 # Create your views here.
 
 # ===============DATABASE CHANGES=====================
 # ====================================================
 # ~~~~~~~~~~~~BOARD~~~~~~~~~~~~~~~~
-def create_game():
+def create_or_regen_game():
     board = Board.Board(10, 5, 4)
-    return BoardData.create_game( board )
+    return BoardData.create_or_regen_game( board )
 
 def get_board():
     board = BoardData.objects.all()
@@ -62,7 +62,7 @@ def play_game_as(self):
 # ~~~~~~~~~~~~PAGES~~~~~~~~~~~~~~~~
 def welcome(request):
     # build HTTP for player number ask (header)
-    create_game()
+    create_or_regen_game()
 
     out = "<h3 class='h3' style='text-align: center; margin-top: 50px;'>"
     out += "Welcome! Do you want to be "
@@ -71,7 +71,7 @@ def welcome(request):
     out += "<a href='/game/player/display/2/'>Player Two</a>"
     out += "?</h3>"
 
-    build_game_frame( out )
+    build_game_frame( str( get_board() ) )
 
     return HttpResponse( out )
 
