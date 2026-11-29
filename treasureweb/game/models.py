@@ -172,10 +172,9 @@ class TileData(models.Model):
         tiles = cls.objects.order_by('pk').filter( col=x, row=row )
         
         if tiles:
-            tile_data = tiles[0]
-            cls.objects.exclude(pk=tile_data.pk).filter( col=x, row=row ).delete()
-        else:
-            tile_data = cls( row = row, col = x )
+            cls.objects.filter( col=x, row=row ).delete()
+        
+        tile_data = cls( row = row, col = x )
         tile_data.save()
 
         obj = tile_object.get_contents()
@@ -209,11 +208,11 @@ class TileData(models.Model):
     def get_symbol(self):
         if (self.player_here):
             return self.player_here.get_symbol()
+        if self.is_barrier == True:
+            return 'X'
         match self.value:
             case 0:
                 return '_'
-            case -1:
-                return 'X'
             case _: 
                 return '$'
     def set_symbol(self, symbol):
