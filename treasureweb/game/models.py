@@ -86,7 +86,7 @@ class PlayerData(models.Model):
     # row=models.IntegerField()
     # col=models.IntegerField()
     score=models.IntegerField()
-    board=models.ForeignKey(BoardData, on_delete=models.CASCADE, null=True)
+    board=models.ForeignKey(BoardData, on_delete=models.CASCADE)
 
     class meta:
         ordering = ['symbol']
