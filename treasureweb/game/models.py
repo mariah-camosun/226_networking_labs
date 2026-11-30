@@ -228,10 +228,7 @@ class PlayerData(models.Model):
     def set_score( self, points ):
         self.score = points
         self.save()
-    # @transaction.atomic
-    # def increase_score( self, points ):
-        self.score += points 
-        self.save() 
+
     @transaction.atomic
     def clear_score(self):
         self.scsore = 0
@@ -361,10 +358,7 @@ class TileData(models.Model):
 
     @transaction.atomic
     def set_has_player( self, player ):
-        if ( player and self.value > 0 ):
-            # would add to player score, but thats handled by the game obj & set
-            # collect_treasure( player. )
-            self.clear_tile()
+        self.clear_tile()
         self.player_here = player
         self.save()
     
@@ -383,14 +377,3 @@ class TileData(models.Model):
             self.player_here = None
             self.save()
 
-    # def interpret_value( self, value ):
-    #     match new_content:
-    #         case 0:
-    #             if (self.player_here):
-    #                 return self.player_here
-    #             else:
-    #                 return None
-    #         case -1:
-    #             return 'Barrier'
-    #         case _:
-    #             return 'treasure, value=' + self.value
