@@ -113,20 +113,25 @@ def build_game_parag():
     p1 = players[0]
     p2 = players[1]
 
-    out = "<p style='font-family: monospace; text-align: center; margin-top: 30px;'>"
-    out += str( board )
+    out = "<p style='font-family: monospace; text-align: center;'>"
+    out += "<span style='font-size: 1.5rem;'>"
+    out += prettify_board( board[0] )
+    out += "</span>"
+    out += "<span style='font-size: 1.2rem;'>"
     out += "<br>"
     out += "Player One Score " + (str)(p1.get_score())
     out += "<br>"
     out += "Player Two Score " + (str)(p2.get_score())
+    out += "</span>"
     out += "</p>"
 
     return out
 
 def build_game_frame( header_text, player_symbol=None ):
     output = "<div style='align-content: center; height: 100vh;'>"
-    output += f"<h4 class='h4' style='text-align: center; margin-top: -4em;'>"
-    output += f"{header_text}</h4>"
+
+    output += f"<h2 class='h2' style='text-align: center; margin-top: -4em;'>"
+    output += f"{header_text}</h2>"
 
     try:
         output += build_game_parag()
@@ -135,6 +140,7 @@ def build_game_frame( header_text, player_symbol=None ):
 
     if (player_symbol):
         output += get_buttons( player_symbol )
+
     output += "</div>"
     return output    
 
@@ -153,4 +159,24 @@ def get_buttons( symbol ):
 
     return out
 
+def prettify_board( board ):
+    '''
+    transforms the raw board string recieved from the server to a prettier 
+    format for displaying in terminal
+    :param board: BoardData instance, the active board
+    :returns string: 'pretty' version of string
+    '''
+    board_size = board.get_size()
+    board_str = str( board )
+    newBoard = ''
+    col_counter = 0
+    for c in board_str:
+        newBoard += c
+        col_counter += 1
+        if col_counter == board_size:
+            newBoard += '<br>'
+            col_counter = 0
+        else:
+            newBoard += ' '            
+    return newBoard
 #  HttpResponse( 'Problem Retrieving Gameboard')

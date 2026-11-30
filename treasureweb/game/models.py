@@ -48,8 +48,11 @@ class BoardData(models.Model):
         out = ''
         for row in self.boardrow_set.all():
             out += str(row)
-            out += '\n'
+            # out += '\n'
         return out.strip()
+
+    def get_size(self):
+        return self.size
 
 class BoardRow(models.Model):
     board = models.ForeignKey( BoardData, on_delete=models.CASCADE )
@@ -62,7 +65,7 @@ class BoardRow(models.Model):
         out = ''
         for tile in self.tiledata_set.all():
             out += str(tile.get_symbol())
-            out += ' '
+            # out += ' '
         return out.strip()
 
     @classmethod
