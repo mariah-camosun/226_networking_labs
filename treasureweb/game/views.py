@@ -1,8 +1,9 @@
 from django.shortcuts import render
 from django.http import HttpResponse
 from django.urls import reverse_lazy
+from django.template.loader import render_to_string
 from django.views.generic.edit import CreateView, UpdateView
-from .cls import Board, Player, Tile
+from .cls import constants, Board, Player, Tile
 from .cls. CustExcept import  RetrievalError, InvalidMoveError
 from .models import BoardData, BoardRow, PlayerData, TileData
 # Create your views here.
@@ -12,9 +13,9 @@ from .models import BoardData, BoardRow, PlayerData, TileData
 # ~~~~~~~~~~~~BOARD~~~~~~~~~~~~~~~~
 def create_or_regen_game():
     board = Board.Board(10, 5, 4)
-    return BoardData.create_or_regen_game( board )
+    BoardData.create_or_regen_game( board ) 
 
-def get_board():
+def get_board_data():
     board = BoardData.objects.all()
 
     if not board:
@@ -24,7 +25,10 @@ def get_board():
         raise RetrievalError( "Could not identify game")
         return
 
-    return board
+    return board[0]
+
+def get_game_controller():
+    return get_board_data().reconstruct_game()
 
 def get_players():
         players = PlayerData.objects.all()
@@ -71,12 +75,12 @@ def welcome(request):
     out += "<a href='/game/player/display/2/'>Player Two</a>"
     out += "?</h3>"
 
-    build_game_frame( str( get_board() ) )
+    build_game_frame( request, out )
 
     return HttpResponse( out )
 
 def join_game(self):
-    board = get_board()
+    board = get_board_data()
     players = get_all_players()
     p1 = players[0]
     p2 = players[1]
@@ -101,21 +105,30 @@ def get_player_display(request, symbol):
     except RetrievalError as e:
         header_text = f'{e}'
     
-    return HttpResponse( build_game_frame(header_text, symbol) )
+    return HttpResponse( build_game_frame(request, header_text, symbol) )
 
-def move_player(request):
-    pass
+def move_player_display(request, symbol):
+    direction = request.POST.get('direction')
+
+    try:
+        player_data = get_player( symbol )
+        move( player_data, direction )
+        header_text = f"Player {player.get_name()}"
+    except RetrievalError as e:
+        header_text = f'{e}'
+
+    return HttpResponse( build_game_frame(request, header_text, symbol) )
 
 # ~~~~~~~~~~~~HELPERS~~~~~~~~~~~~~~~~
 def build_game_parag():
-    board = get_board()
+    board = get_board_data()
     players = get_players()
     p1 = players[0]
     p2 = players[1]
 
     out = "<p style='font-family: monospace; text-align: center;'>"
     out += "<span style='font-size: 1.5rem;'>"
-    out += prettify_board( board[0] )
+    out += prettify_board( board )
     out += "</span>"
     out += "<span style='font-size: 1.2rem;'>"
     out += "<br>"
@@ -127,7 +140,7 @@ def build_game_parag():
 
     return out
 
-def build_game_frame( header_text, player_symbol=None ):
+def build_game_frame( request, header_text, player_symbol=None ):
     output = "<div style='align-content: center; height: 100vh;'>"
 
     output += f"<h2 class='h2' style='text-align: center; margin-top: -4em;'>"
@@ -139,25 +152,13 @@ def build_game_frame( header_text, player_symbol=None ):
         output +=  str(e)
 
     if (player_symbol):
-        output += get_buttons( player_symbol )
+        output += get_buttons( request, player_symbol )
 
     output += "</div>"
     return output    
 
-def get_buttons( symbol ):
-    out = "<div style='display: flex; flex-direction: column; align-items: center;'>"
-    out += "<button style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'>&uarr;</button>"
-
-    out += "<div style='display: flex; align-content: center; align-items: center;'>"
-    out += "<button style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'><span style='position: relative; top: -0.3rem;'>&larr;</span></button>"
-    out += f"<p style='width: 3em; flex: none; text-align: center; margin: 0;'> {symbol} </p>"
-    out += "<button style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'><span style='position: relative; top: -0.3rem;'>&rarr;</span></button>"
-    out += "</div>"
-
-    out += "<button style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'>&darr;</button>"
-    out += "</div>"
-
-    return out
+def get_buttons( request, symbol ):
+    return render_to_string( 'game/player_buttons.html', { 'symbol': symbol, 'constants': constants, }, request = request)
 
 def prettify_board( board ):
     '''
@@ -171,6 +172,15 @@ def prettify_board( board ):
     newBoard = ''
     col_counter = 0
     for c in board_str:
+        if not ( c == "X" or c == "$" or c == "_"):
+            if int(c) == 1:
+                color = 'RoyalBlue'
+            else:
+                color = 'FireBrick'
+            out = f"<span style='color: {color}; font-weight: bold;'>"
+            out += c
+            out += "</span>"
+            c = out
         newBoard += c
         col_counter += 1
         if col_counter == board_size:
@@ -179,4 +189,12 @@ def prettify_board( board ):
         else:
             newBoard += ' '            
     return newBoard
-#  HttpResponse( 'Problem Retrieving Gameboard')
+
+def move( player_data, direction ):
+    game = get_game_controller()
+    player = game.get_player( int(player_data.get_symbol()) -1 )
+
+    player.move( direction )
+    xt, yt = player.get_coords()
+    score = player.get_score()
+    player_data.set_player_data( xt, yt, score )
