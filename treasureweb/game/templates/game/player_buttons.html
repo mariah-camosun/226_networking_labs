@@ -1,31 +1,3 @@
-<!-- def get_buttons( symbol ):
-    # build movement 'form' with buttons
-    out = ''
-    out += f"<form method='POST' action='/game/player/move/{symbol}/'>"
-    out += "{% csrf_token %}"
-
-
-    out += "<div style='display: flex; flex-direction: column; align-items: center;'>"
-    out += f"<button name='direction' value='{constants.UP}' "
-    out += "style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'>&uarr;</button>"
-
-    out += "<div style='display: flex; align-content: center; align-items: center;'>"
-    out += f"<button name='direction' value='{constants.LEFT}' "
-    out += "style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'><span style='position: relative; top: -0.3rem;'>&larr;</span></button>"
-    out += f"<p style='width: 3em; flex: none; text-align: center; margin: 0;'> {symbol} </p>"
-    out += f"<button name='direction' value='{constants.RIGHT}' "
-    out += "style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'><span style='position: relative; top: -0.3rem;'>&rarr;</span></button>"
-    out += "</div>"
-
-    out += f"<button name='direction' value='{constants.DOWN}' "
-    out += "style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'>&darr;</button>"
-    out += "</div>"
-    out += "</form>"
-
-    return out -->
-
-
-
 <form method='POST' action='/game/player/move/{{ symbol }}/'>
     {% csrf_token %}
 

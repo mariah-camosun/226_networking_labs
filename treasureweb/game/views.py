@@ -13,7 +13,9 @@ from .models import BoardData, BoardRow, PlayerData, TileData
 # ~~~~~~~~~~~~BOARD~~~~~~~~~~~~~~~~
 def create_or_regen_game():
     board = Board.Board(10, 5, 4)
-    BoardData.create_or_regen_game( board ) 
+    # print(board)
+    data = BoardData.create_or_regen_game( board )
+    # print(data) 
 
 def get_board_data():
     board = BoardData.objects.all()
@@ -113,7 +115,7 @@ def move_player_display(request, symbol):
     try:
         player_data = get_player( symbol )
         move( player_data, direction )
-        header_text = f"Player {player.get_name()}"
+        header_text = f"Player {player_data.get_name()}"
     except RetrievalError as e:
         header_text = f'{e}'
 
@@ -148,7 +150,7 @@ def build_game_frame( request, header_text, player_symbol=None ):
 
     try:
         output += build_game_parag()
-    except RetrievalError as e:
+    except Error as e:
         output +=  str(e)
 
     if (player_symbol):
@@ -192,9 +194,9 @@ def prettify_board( board ):
 
 def move( player_data, direction ):
     game = get_game_controller()
-    player = game.get_player( int(player_data.get_symbol()) -1 )
-
+    player = game.get_player( int(player_data.get_symbol()) )
     player.move( direction )
+
     xt, yt = player.get_coords()
     score = player.get_score()
-    player_data.set_player_data( xt, yt, score )
+    player_data.set_player_data(xt, yt, score)

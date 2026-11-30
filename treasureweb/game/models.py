@@ -1,7 +1,10 @@
 from django.db import models, transaction
 # from . import const
 from .cls.Board import Board
-from .cls import Player, Tile
+from .cls.Player import Player
+from .cls.Tile import Tile
+from .cls.Treasure import Treasure
+from .cls.Barrier import Barrier
 from .cls. CustExcept import  RetrievalError, InvalidMoveError
 
 # Create your models here.
@@ -65,15 +68,17 @@ class BoardData(models.Model):
             raise RetrievalError('Board and contents out of sync')
 
         for y in range(size):
-            row = tiles.filter( row = y )
+            row = tiles.filter( row__row = y )
             # for x in range(size):
             for tiledata in row:
-                x, y = tiledata.get_coords()
+                x, _ = tiledata.get_coords()
                 tile = board.get_coord_tile( x, y )
 
                 treasure_value = tiledata.get_value()
                 is_barrier = tiledata.get_is_barrier()
                 player = tiledata.get_player()
+
+                content = None
 
                 if (treasure_value):
                     content = Treasure( treasure_value )
@@ -85,7 +90,6 @@ class BoardData(models.Model):
                         content = players[0]
                     else:
                         content = players[1]
-
                 tile.set_contents( content )
 
         return board
@@ -95,11 +99,16 @@ class BoardData(models.Model):
         if len(players_data) != 2:
             raise RetrievalError('incorrect number of players')
         
+        players = []
+
         for player_data in players_data:
             player = board.get_player( player_data.get_symbol() )
             px, py = player_data.get_coords()
             player.set_coords( px, py )
-            player.set_score( player_data.get_score() )     
+            player.set_score( player_data.get_score() )   
+            players.append( player )
+
+        return players
 
     def __str__(self):
         out = ''
@@ -195,16 +204,17 @@ class PlayerData(models.Model):
 
     @transaction.atomic
     def set_new_coords(self, x, y):
+
         tile_i = self.tiledata
         tile_i.set_has_player( None )
         tile_i.save()
 
-        tile_t = TileData.objects.filter( row=y, col=x)
+        tile_t = TileData.objects.filter( row__row=y, col=x)
         if len(tile_t) != 1:
             raise RetrievalError
 
         tile_t[0].set_has_player( self )
-        tile_t[0].save()
+        tile_t[0].save()   
 
     def get_name(self):
         return self.name
