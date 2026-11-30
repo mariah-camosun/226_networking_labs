@@ -98,12 +98,10 @@ class PlayerData(models.Model):
     @classmethod
     def create_or_regen_player_at(cls, name, symbol, x, y, board_data):
 
-        players = cls.objects.order_by('pk').filter(symbol=symbol)
-        if (players):
-            player=players[0]
-            cls.objects.exclude(pk=player.pk).delete()
-        else:
-            player = cls(board=board_data, name=name, symbol=symbol, score=0)
+        # currently get around move restriction by deleting the old player
+        # and creating a brand new one. Wont work well if/once multi-game comes into consideration
+        players = cls.objects.order_by('pk').filter(symbol=symbol).delete()
+        player = cls(board=board_data, name=name, symbol=symbol, score=0)
         player.save()
 
         locn = TileData.objects.filter( col=y, row__row=x) # builds from successful board obj, should never hit the error
