@@ -139,24 +139,16 @@ def build_game_frame( header_text, player_symbol=None ):
     return output    
 
 def get_buttons( symbol ):
-    #     output = "<div style='align-content: center; height: 100vh;'>"
-    # output += f"<h4 class='h4' style='text-align: center; margin-top: -4em;'>"
-    # out = "<p style='font-family: monospace; text-align: center; margin-top: 30px;'>"
-
     out = "<div style='display: flex; flex-direction: column; align-items: center;'>"
-    out += "<div style='flex: none;'>"
     out += "<button style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'>&uarr;</button>"
-    out += "</div>"
-    # out += "<br>"
+
     out += "<div style='display: flex; align-content: center; align-items: center;'>"
-    out += "<button style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0; padding-top:-0.5rem;'><span style='position: relative; top: -0.3rem;'>&larr;</span></button>"
+    out += "<button style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'><span style='position: relative; top: -0.3rem;'>&larr;</span></button>"
     out += f"<p style='width: 3em; flex: none; text-align: center; margin: 0;'> {symbol} </p>"
     out += "<button style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'><span style='position: relative; top: -0.3rem;'>&rarr;</span></button>"
     out += "</div>"
-    # out += "<br>"
-    out += "<div>"
+
     out += "<button style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'>&darr;</button>"
-    out += "</div>"
     out += "</div>"
 
     return out
