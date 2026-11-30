@@ -68,18 +68,27 @@ def play_game_as(self):
 # ~~~~~~~~~~~~PAGES~~~~~~~~~~~~~~~~
 def welcome(request):
     # build HTTP for player number ask (header)
-    create_or_regen_game()
-
-    out = "<h3 class='h3' style='text-align: center; margin-top: 50px;'>"
+    out = "<h2 style='text-align: center; margin-top: 50px;'>"
     out += "Welcome! Do you want to be "
     out += "<a href='/game/player/display/1/'>Player One</a>"
-    out +=" or " 
+    out +=", " 
     out += "<a href='/game/player/display/2/'>Player Two</a>"
+    out += ",</h2>"
+    out += "<h3 style='text-align: center;'>"
+    out +=" or "
+    out += "<a href='/game/create/'>start a new game</a>" 
     out += "?</h3>"
 
-    build_game_frame( request, out )
+    try:
+        out += build_game_parag()
+    except Error as e:
+        out +=  str(e)
 
     return HttpResponse( out )
+
+def new_game(request):
+    create_or_regen_game()
+    return welcome(request)
 
 def join_game(self):
     board = get_board_data()
