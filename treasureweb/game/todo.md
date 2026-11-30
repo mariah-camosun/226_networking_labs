@@ -8,3 +8,5 @@
 - --- donno where the socket idea came from - must have jumped pages.
 - [ ] Fix score doubling
     - [ ] Fix score increaseing on move after claiming 1 treasure
+- [ ] Player view of other player dont update when other player moves. 
+        (only once initial player moves) Confirm this is OK
