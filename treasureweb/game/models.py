@@ -17,9 +17,9 @@ class BoardData(models.Model):
     @classmethod
     @transaction.atomic
     def create_or_regen_game(cls, board_object): #note NOT BoardData
-
-        if ( cls.objects.all() ):
-            cls.objects.all().delete()
+        prev_board = cls.objects.select_for_update().all()
+        if ( prev_board ):
+            prev_board.delete()
 
         board_data = cls( 
             size = board_object.get_size(),
@@ -68,7 +68,7 @@ class BoardData(models.Model):
             raise RetrievalError('Board and contents out of sync')
 
         for y in range(size):
-            row = tiles.filter( row__row = y )
+            row = tiles.select_for_update().filter( row__row = y )
             # for x in range(size):
             for tiledata in row:
                 x, _ = tiledata.get_coords()
@@ -112,7 +112,7 @@ class BoardData(models.Model):
 
     def __str__(self):
         out = ''
-        for row in self.boardrow_set.all():
+        for row in self.boardrow_set.select_for_update().all():
             out += str(row)
             # out += '\n'
         return out.strip()
@@ -137,7 +137,7 @@ class BoardRow(models.Model):
 
     def __str__(self):
         out = ''
-        for tile in self.tiledata_set.all():
+        for tile in self.tiledata_set.select_for_update().all():
             out += str(tile.get_symbol())
             # out += ' '
         return out.strip()
@@ -145,11 +145,11 @@ class BoardRow(models.Model):
     @classmethod
     def create_or_regen_row(cls, board, row):
 
-        rows = cls.objects.order_by('pk').filter(row = row)
+        rows = cls.objects.order_by('pk').select_for_update().filter(row = row)
 
         if ( rows ):
             row_data = rows[0]
-            cls.objects.exclude(pk=row_data.pk).filter(row = row).delete()
+            cls.objects.exclude(pk=row_data.pk).select_for_update().filter(row = row).delete()
         else:
             row_data = cls(board = board, row = row)
         row_data.full_clean()
@@ -174,11 +174,11 @@ class PlayerData(models.Model):
 
         # currently get around move restriction by deleting the old player
         # and creating a brand new one. Wont work well if/once multi-game comes into consideration
-        players = cls.objects.order_by('pk').filter(symbol=symbol).delete()
+        players = cls.objects.order_by('pk').select_for_update().filter(symbol=symbol).delete()
         player = cls(board=board_data, name=name, symbol=symbol, score=0)
         player.save()
 
-        locn = TileData.objects.filter( col=x, row__row=y) # builds from successful board obj, should never hit the error
+        locn = TileData.objects.select_for_update().filter( col=x, row__row=y) # builds from successful board obj, should never hit the error
         locn = locn[0]
         locn.set_new_player(player)
         locn.set_symbol( player.symbol )
@@ -209,7 +209,7 @@ class PlayerData(models.Model):
         tile_i.set_has_player( None )
         tile_i.save()
 
-        tile_t = TileData.objects.filter( row__row=y, col=x)
+        tile_t = TileData.objects.select_for_update().filter( row__row=y, col=x)
         if len(tile_t) != 1:
             raise RetrievalError
 
@@ -255,7 +255,7 @@ class PlayerData(models.Model):
     #             xt = xt + 1
 
     #     tile_i = self.get_tile()
-    #     tile_t = TileData.objects.filter(row__row = yt,  col = xt)
+    #     tile_t = TileData.objects.select_for_update().filter(row__row = yt,  col = xt)
 
     #     tile_i.clear()
     #     try:
@@ -285,10 +285,10 @@ class TileData(models.Model):
 
     @classmethod
     def create_or_regen_tile(cls, row, x, tile_object): #note NOT TileData
-        tiles = cls.objects.order_by('pk').filter( col=x, row=row )
+        tiles = cls.objects.order_by('pk').select_for_update().filter( col=x, row=row )
         
         if tiles:
-            cls.objects.filter( col=x, row=row ).delete()
+            cls.objects.select_for_update().filter( col=x, row=row ).delete()
         
         tile_data = cls( row = row, col = x )
         tile_data.save()

@@ -18,7 +18,7 @@ def create_or_regen_game():
     # print(data) 
 
 def get_board_data():
-    board = BoardData.objects.all()
+    board = BoardData.objects.select_for_update().all()
 
     if not board:
         raise RetrievalError( 'No Current Game')
@@ -33,7 +33,7 @@ def get_game_controller():
     return get_board_data().reconstruct_game()
 
 def get_players():
-        players = PlayerData.objects.all()
+        players = PlayerData.objects.select_for_update().all()
 
         if (not players or len( players ) < 2 ):
             raise RetrievalError( 'Missing players')
@@ -42,7 +42,7 @@ def get_players():
         return players
 
 def get_player(symbol):
-        players = PlayerData.objects.filter( symbol=symbol ) 
+        players = PlayerData.objects.select_for_update().filter( symbol=symbol ) 
 
         if (not players or len( players ) < 1 ):
             raise RetrievalError( 'Missing player')
@@ -81,8 +81,11 @@ def welcome(request):
 
     try:
         out += build_game_parag()
-    except Error as e:
+    except Exception as e:
+        out += "<p style='font-family: monospace; text-align: center;'>"
+        out += "<span style='font-size: 1.5rem;'>"        
         out +=  str(e)
+        out += "</span></p>"
 
     return HttpResponse( out )
 
