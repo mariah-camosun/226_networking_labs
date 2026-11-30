@@ -8,16 +8,25 @@ from .cls. CustExcept import  RetrievalError, InvalidMoveError
 from .models import BoardData, BoardRow, PlayerData, TileData
 # Create your views here.
 
-# ===============DATABASE CHANGES=====================
-# ====================================================
-# ~~~~~~~~~~~~BOARD~~~~~~~~~~~~~~~~
+# ===============DATABASE RETRIEVE AND CHANGES=====================
+# =================================================================
+
 def create_or_regen_game():
+    '''
+    Creates a game instance (board) and saves the data to the relevant models
+    '''
     board = Board.Board(10, 5, 4)
     # print(board)
     data = BoardData.create_or_regen_game( board )
     # print(data) 
 
 def get_board_data():
+    '''
+    Retrieves the current game data from relevant models
+    raises RetrievalError if there is more or less than 1 board in BoardData  
+
+    :return board_data object:
+    '''
     board = BoardData.objects.select_for_update().all()
 
     if not board:
@@ -30,9 +39,21 @@ def get_board_data():
     return board[0]
 
 def get_game_controller():
+    '''
+    Rebuilds and returns the game object from data in models
+    Raises RetrievalError via called function ( get_board_data()) if there is more or less than 1 board in BoardData
+
+    :return board object:
+    '''
     return get_board_data().reconstruct_game()
 
 def get_players():
+        '''
+        Retrieves player data from models.
+        If more or less than 2 players in PlayerData raises RetrievalError
+
+        :return array of player_data entries:
+        '''
         players = PlayerData.objects.select_for_update().all()
 
         if (not players or len( players ) < 2 ):
@@ -42,6 +63,12 @@ def get_players():
         return players
 
 def get_player(symbol):
+        '''
+        Retrieves a single player's data from models.
+        If retrieves more or less than 1 player raises RetrievalError
+
+        :return player_data entry:
+        '''        
         players = PlayerData.objects.select_for_update().filter( symbol=symbol ) 
 
         if (not players or len( players ) < 1 ):
@@ -50,21 +77,8 @@ def get_player(symbol):
             raise RetrievalError( 'Could not identify player')
         return players[0]      
 
-def update_player_position(symbol, x, y):
-    player = get_player( symbol )
-    player.move( col, row)
-    return player
-
-def update_player_score(player, score):
-    player.score = score
-    player.save()
-    return player
-
-def play_game_as(self):
-    pass
-
-# ===============WEBSITE DISPLAY======================
-# ====================================================
+# ======================WEBSITE DISPLAY======================
+# ===========================================================
 # ~~~~~~~~~~~~PAGES~~~~~~~~~~~~~~~~
 def welcome(request):
     # build HTTP for player number ask (header)
@@ -92,25 +106,6 @@ def welcome(request):
 def new_game(request):
     create_or_regen_game()
     return welcome(request)
-
-def join_game(self):
-    board = get_board_data()
-    players = get_all_players()
-    p1 = players[0]
-    p2 = players[1]
-    board_str = str(board)
-    board_str += "<br>"
-    board_str += "Player 1 Score " + (str)(p1.get_score())
-    board_str += "<br>"
-    board_str += "Player 2 Score " + (str)(p2.get_score())
-    output = f"<div style='align-content: center; height: 100vh;'><h4 class='h4' style='text-align: center; margin-top: -4em;'>Player {player.name}</h4>"
-    # output += "<br>"
-    output += "<p style='font-family: monospace; text-align: center; margin-top: 30px;'>"
-    output += board_str
-    output += "</p>"
-    output += "<button type='button'>&UPWARDSARROW</button>"
-    output += "</div>"
-    return HttpResponse( output )
 
 def get_player_display(request, symbol):
     try:
