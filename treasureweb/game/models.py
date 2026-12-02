@@ -188,8 +188,6 @@ class PlayerData(models.Model):
         player.full_clean()
         player.save()
         return player
-    # def create_player_at(cls, name, row, col):
-        # model = cls(name=name, row=row, col=col, score=0)
 
     def get_coords(self):
         '''
@@ -238,34 +236,6 @@ class PlayerData(models.Model):
     def set_player_data( self, x, y, score ):
         self.set_score( score )
         self.set_new_coords( x, y )
-
-    # @transaction.atomic
-    # def move(self, dir):
-    #     xi, yi = self.get_coords()
-    #     xt, yt = (xi, yi)
-
-    #     match dir:
-    #         case constants.UP: 
-    #             yt = yt - 1
-    #         case constants.DOWN:
-    #             yt = yt + 1
-    #         case constants.LEFT: 
-    #             xt = xt - 1
-    #         case constants.RIGHT:
-    #             xt = xt + 1
-
-    #     tile_i = self.get_tile()
-    #     tile_t = TileData.objects.select_for_update().filter(row__row = yt,  col = xt)
-
-    #     tile_i.clear()
-    #     try:
-    #         tile_t.set_has_player()
-    #     except InvalidMoveError as e:
-    #         # print(e)
-    #         pass
-
-    #     # player.move_player # the instance object on board not the table data!
-    #     self.save()
 
 class TileData(models.Model):
     row=models.ForeignKey( BoardRow, on_delete=models.CASCADE )
@@ -376,4 +346,3 @@ class TileData(models.Model):
             self.is_barrier = False
             self.player_here = None
             self.save()
-
