@@ -1,11 +1,7 @@
 #!/usr/bin/python3.11
-# from socket import socket, AF_INET, SOCK_STREAM, SOL_SOCKET, SO_REUSEADDR
-# from threading import Thread, current_thread, Semaphore
-from asyncio import run, start_server, StreamReader, StreamWriter, Queue, create_task #, #open_connection
-from struct import pack, unpack
-# from queue import Queue
+from asyncio import run, create_task #open_connection
+from struct import pack
 from Board import Board
-# import sys
 import constants
 from Server import Server
 import traceback
@@ -14,21 +10,33 @@ BUF_SIZE = 1 # in bytes
 HOST = ''
 PORT = 12345
 
-# MIN_PACK_BYTES = 2
 MAX_PLAYERS = 2
+
+INITIAL_BOARD_SIZE = 10
 
 ###########################  CLASS INTERACTIONS  ###########################
 def new_board( num ):
+    '''
+    creates new board of num size and (if not commented out) shows it on server
+    :return: Board, the created board
+    '''
     b = Board.new_max_board(num)
     show_board_and_scores(b)
     return b
 
 def get_tile_details( board, player ):
-        active_player = board.get_player( player )
-        column, row = active_player.get_coords()
-        tile_contains = board.get_coord_tile( column, row ).get_contents()
+    '''
+    get and return the details for the tile the player is on
 
-        return column, row, tile_contains
+    :param board: Board, the active board
+    :param player: Player, the player moving (on the tile)
+    :returns: (int, int, Class) tupple
+    '''
+    active_player = board.get_player( player )
+    column, row = active_player.get_coords()
+    tile_contains = board.get_coord_tile( column, row ).get_contents()
+
+    return column, row, tile_contains
 
 def show_board_and_scores(b):
     print( b )
@@ -36,7 +44,12 @@ def show_board_and_scores(b):
 
 ###########################  SEND TO QUEUE   ###########################
 async def send_board( server, board, client ):
-    print("send board")
+    '''
+    send the board string to the client machine
+    :param server: Server, instance of the running server 
+    :param board: Board, board the game is played on
+    :param client: string, client name
+    '''
     board_size = board.get_size()
     out_cmd = constants.PRINT_BOARD | ( board_size << constants.S_PRINT_TAIL )
     packed_send_precmd = pack( constants.REG_PACK_FLAG, out_cmd)
@@ -46,17 +59,20 @@ async def send_board( server, board, client ):
     board_str = board_str[0]
 
     data = packed_send_precmd + board_str.encode( 'utf-8' )
-    print("send board data packed")
-    print("send board pre-queue Queue contents:", list(server.get_output_queue()._queue))
-    await queue_send_cmd( server, (data, client) )
-    print("send board post-queue Queue contents:", list(server.get_output_queue()._queue))
+    try:
+        await queue_send_cmd( server, (data, client) )
+    except Exception:
+        # print(f"problem queueing board")
+        return
 
-async def send_delta( server, board, player_num, isSourse, client ):
+async def send_delta( server, board, player_num, isSourse ):
     '''
-    builds, packs, and sends the 'delta' command to the client.
+    builds, packs, and queues the 'delta' command to the client.
 
-    :param1: board object
-    :param2: isSource - true if this delta is for the tile player was on, false
+    :param server: Server, instance of the running server 
+    :param board: Board, board the game is played on
+    :param player_num: int, player number ( as seen by the board, not the player number command)
+    :param isSource: bool - true if this delta is for the tile player was on, false
     if for the tile the player is going to.
     '''
     column, row, prev_content = get_tile_details( board, player_num )
@@ -73,37 +89,57 @@ async def send_delta( server, board, player_num, isSourse, client ):
         delta = constants.DELTA | row | column | constants.PLAYER2
 
     data = pack( constants.LONG_PACK_FLAG, int(delta) )
-    await queue_send_cmd( server, (data, None) )
-    return data
+    try:
+        await queue_send_cmd( server, (data, None) )
+        return data
+    except Exception:
+        # print("problem queueing delta")
+        return
 
-async def send_score( server, board, client ):
-    scoreOpt = (0b01) << ( 8 + 6 ) 
-    p1_bits = board.get_player( 1 ).get_score() << (4 + 6)
-    p2_bits = board.get_player( 2 ).get_score() << ( 6 )
+async def send_score( server, board ):
+    '''
+    send the score for both players
+    :param server: Server, instance of the running server 
+    :param board: Board, board the game is played on
+    '''
+    scoreOpt = (constants.S_SCORE_CMD) << ( constants.SCORE_BIT_CT*2 + constants.S_SCORE_TAIL ) 
+    p1_bits = board.get_player( 1 ).get_score() << (constants.SCORE_BIT_CT + constants.S_SCORE_TAIL)
+    p2_bits = board.get_player( 2 ).get_score() << ( constants.S_SCORE_TAIL )
 
     cmd_out = scoreOpt | p1_bits | p2_bits
     data = pack ( constants.LONG_PACK_FLAG, cmd_out )
-    await queue_send_cmd( server, (data, None) )
+    try:
+        await queue_send_cmd( server, (data, None) )
+    except Exception:
+        # print("problem queueing score")
+        return
 
 async def queue_send_cmd( server, cmd_tupple ):
+    '''
+    Queues the sent in command to the server's outgoing queue, NOT the client
+    queues
+    :param server: Server, instance of the running server
+    :param cmd_tupple: packed command, client name as a tupple
+    '''
     await server.get_output_queue().put( cmd_tupple )
-
+        
 ###########################  ROUTING  ###########################
 async def process_action(server, board, data, client):
-    # data = unpack( constants.REG_PACK_FLAG, data)[0]
-    cmd = data >> (8-3)
-    opt = (data & 0b00011110) >> 1
-    # print('pre-bitshift:', data, bin(data), 'post-bitshift:', opt, bin(opt))
-    # print("in process_action. cmd:", cmd, bin(cmd), opt, bin(opt))
+    '''
+    takes the unpacked command from the client, makes the action described, 
+    and queues up the outgoing response command
+    :param server: Server, instance of the running server 
+    :param board: Board, board the game is played on
+    :param data: unpacked command recieved (first byte) 
+    :param client: string, client name
+    :returns: Board, board the game is played on, with any changes
+    '''
+    cmd = data >> ( constants.BYTE_SIZE - constants.C_CMD_SIZE )
+    opt = (data & constants.C_OPT_MASK) >> 1
 
-    # print("cmd:", cmd, bin(cmd), "shifted >> 2:", cmd >> 2, bin(cmd >> 2))
-
-
-    if cmd >> 2 == 0b1: # move
-        # print("in if move")
-        # print("player/'opt':", opt, bin)
+    if ( cmd >> (constants.C_CMD_SIZE - 1) == constants.C_MOVE_CROPPED ) : # move
         player = board.get_player( opt + 1 )
-        await send_delta( server, board, opt + 1 , True, client )
+        await send_delta( server, board, opt + 1 , True )
 
         if ( cmd == (constants.UP_BIN_MIN) ): # move up
             player.move( constants.UP )
@@ -114,17 +150,15 @@ async def process_action(server, board, data, client):
         elif ( cmd == (constants.RIGHT_BIN_MIN) ): # move right
             player.move( constants.RIGHT )
             
-        await send_delta( server, board, opt + 1, False, client )
-        await send_score( server, board, client )
+        show_board_and_scores(board)
+        await send_delta( server, board, opt + 1, False )
+        await send_score( server, board )
         return # no need to send board
-    elif cmd == 0b000: # create board
-        print("in if create")
+    elif cmd == constants.CREATE_BOARD_MIN: # create board
         board = new_board( opt, client )
-    elif cmd == 0b001: # show board
-        print("in if show board")
+    elif cmd == constants.SHOW_BOARD_MIN: # show board
         pass
     else: # invalid cmd
-        print("in if invalid cmd")
         return 
     
     await send_board( server, board, client )
@@ -132,78 +166,32 @@ async def process_action(server, board, data, client):
     return board
 
 ###########################  CONNECTION  ###########################
-#----\/-----suitable for clientside---------------------------------------------------------------------------
-# whoops, client out is only ever 1 byte - got server/cli out mixed up again
-# async def process_cmd( raw_data, reader ):
-#     data = unpack( constants.REG_PACK_FLAG, raw_data )[0]
-#     if data == 0b00111100:
-#         return data
-#     else:
-#         data_pt2 = await reader.read( BUF_SIZE ) 
-#         data_pt2 = unpack( constants.REG_PACK_FLAG, data_pt2 )[0]
-#         return ( data << constants.BYTE_SIZE | data_pt2 )
-
 async def consume_game_commands( server, board, game_action_queue ): #, reader: StreamReader, writer: StreamWriter) -> None:
     '''
     consumes items in the game move queue
+    :param server: Server, instance of the running server 
+    :param board: Board, board the game is played on
+    :param game_action_queue: Queue, the game's queue of incoming commands to process
     '''
     try:
         while True:
             # get from queue; waits if empty
             action, client = await game_action_queue.get()
-            print("starting processing of game command")
-            print("queue item:", action, "for client:", client)
+            print( 'command recieved:', hex( action ))
 
             #process # function also includes adding server response to out_queue
             await process_action(server, board, action, client) 
-            print( "processed a board action")
     except Exception:
-        traceback.print_exc()
+        # traceback.print_exc()
+        return
 
 async def main()->None:
+    '''
+    setup and run the game server
+    '''
     server = Server()
-    board = new_board( 10 )
+    board = new_board( INITIAL_BOARD_SIZE )
     game_actions_task = create_task( consume_game_commands(server, board, server.get_input_queue() ) )
     await server.start()
 
-    
-#         game_thread = Thread( target=handle_game_queue, args=(game_queue, board), daemon=True )            
-
-    
-    # client_tasks = [ create_task( get_client_requests( player_num ) ) for i in range( MAX_PLAYERS ) ]
-    # game_actions = create_task( handle_game_queue() )
-    # to_cli1_task = create_task( send_to_client( output_queue_cli1 ) )
-    # to_cli2_task = create_task( send_to_client( output_queue_cli2 ) )
-
-
-    # gather is wait for them to *finish* (lol nope; maybe if time setup closes)
-    # await asyncio.gather( get_client_requests(), get_client_requests() );
-
-
-
-
 run( main() )
-    # with socket(AF_INET, SOCK_STREAM) as sock_listener: # TCP socket - REMOVED 'WITH' SO doesnt close at end of func
-        # sock_listener = socket(AF_INET, SOCK_STREAM) # TCP socket - REMOVED 'WITH' SO doesnt close at end of func
-        # sock_listener.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1) # Details later
-        # sock_listener.bind((HOST, PORT)) # Claim messages sent to port "PORT"
-        # sock_listener.listen(1) # Server only supports a single 3-way handshake at a time
-
-        # print('Server:', sock_listener.getsockname()) # Server IP and port
-
-        # client_threads = [] # contents are tupples: { thread, accepted_socket }
-
-        # for i in range( MAX_PLAYERS ):
-        #     sock_connector, _ = sock_listener.accept() # Wait until a connection is established
-        #     print('Client:', sock_connector.getpeername()) # Client IP and port
-
-            # client_threads.append( (cli_thread, sock_connector) )
-            # cli_thread.start() 
-
-        
-
-        # game_thread.start()
-
-        # sys.exit()
-
-# main()

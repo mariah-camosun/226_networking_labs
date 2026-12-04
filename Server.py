@@ -14,10 +14,14 @@ input_queue, and will accept commands from an output_queue and send those to cli
 
 command interpretation is handled by main program
 server instances must be created, and then '.start()'ed to run 
+
+command interpretation is handled by main program
+server instances must be created, and then '.start()'ed to run 
 '''
-class Server:
     # MIN_PACK_BYTES = 2
     # member functions
+class Server:
+
     def __init__(self, BUF_SIZE = 1, HOST = '', PORT = 12345, MAX_CLIENTS = 2):
         '''
         initializes server instance variables and task to route from a single out-going
@@ -38,15 +42,18 @@ class Server:
         self.clients = {}
         self.clients_connected = 0 # all-time per instance, not current!
 
-        create_task( self.route_to_client_send_queue(), name="game-out-to-cli-queues" )
-
-    ####################### INITIALIZERS #######################
+    #~##################### INITIALIZERS #######################
     async def start(self):
         '''
         sets up and starts the server listener task. Sets to always open, quickly makes closed ports re-available.
         '''
-        self.set_server( await start_server( self.new_client, self.HOST, self.PORT, reuse_address=True) )
-        await self.server.serve_forever()
+        self.task_to_cli_queue = create_task( self.route_to_client_send_queue(), name="game-out-to-cli-queues" )
+        try:
+            self.set_server( await start_server( self.new_client, self.HOST, self.PORT, reuse_address=True) )
+            await self.server.serve_forever()
+        except Exception:
+            # print(f'server not running')
+            return
 
     async def new_client( self, reader: StreamReader, writer: StreamWriter)-> None:
         '''
@@ -56,13 +63,21 @@ class Server:
         :param reader: asyncio reader (listener component) for the new client
         :param writer: asyncio writer (sender component) for the new client
         '''
-        client_name = writer.get_extra_info('peername')
-        print( "connected to client:", client_name)
-        self.add_client(client_name, reader, writer, Queue()) # creates & records a new queue per client
-        client_cmd = create_task( self.receive_from_client( client_name ), name=f"{client_name}-IN" )
-        to_cli_task = create_task( self.send_to_client( client_name ), name=f"{client_name}-OUT" )
+        try:
+            client_name = writer.get_extra_info('peername')
+            print('new client:', client_name)
+        except Exception:
+            print("problem connecting client")
+            return
 
-    ####################### GETTERS & SETTERS #######################
+        try:            
+            client_info = self.add_client(client_name, reader, writer, Queue()) # creates & records a new queue per client
+            client_info['from_cli_task'] = create_task( self.receive_from_client( client_name ), name=f"{client_name}-IN" )
+            client_info['to_cli_task'] = create_task( self.send_to_client( client_name ), name=f"{client_name}-OUT" )
+        except Exception:
+            self.del_client( client_name )
+
+    #~##################### GETTERS & SETTERS #######################
     def get_input_queue(self):
         '''
         gets & returns the server instance's input queue
@@ -93,6 +108,7 @@ class Server:
         :return: Server type? reference to server task
         '''
         return self.server
+
     def set_server(self, server):
         '''
         sets self.server variable to reference to the server - possibly redundant/unneeded code
@@ -109,8 +125,6 @@ class Server:
         :return: dictionary of connected clients  
         '''
         return self.clients
-    # def set_clients(self, client_array):
-    #     self.clients = client_array
 
     def get_clients_connected(self):
         '''
@@ -127,7 +141,8 @@ class Server:
         :param client_name: string, client name
         :param reader: Streamreader for client
         :param writer: Streamwriter for client
-        :param cli_queue: Queue, outgoing queue for this client 
+        :param cli_queue: Queue, outgoing queue for this client
+        :returns dictionary: the contents of the client_name key
         '''
         self.clients_connected += 1
         self.clients[client_name] = {
@@ -136,6 +151,7 @@ class Server:
             "writer": writer,
             "queue": cli_queue
         }
+        return self.clients[client_name]
 
     def del_client( self, del_client ):
         '''
@@ -143,7 +159,23 @@ class Server:
         :param del_client: string, name of client to be removed
         :return: dictionary, client dictionary (values) of removed client
         '''
-        return self.clients.pop( del_client )
+        try:
+            deleted = self.clients.pop( del_client )
+            if not deleted:
+                return
+            
+            writer = deleted['writer']
+            if writer:
+                writer.close()
+
+            deleted['from_cli_task'].cancel()
+            deleted['to_cli_task'].cancel()
+
+            print(f'client {del_client} disconnected')
+            return deleted
+        except Exception:
+            print(f"problem disconnecting {del_client}")
+            return           
 
     def get_a_client_info(self, client_name):
         '''
@@ -151,7 +183,11 @@ class Server:
         :param client_name: dictionary, client to find information of
         :return: dictionary, client information
         '''
-        return self.clients.get( client_name )
+        try:
+            return self.clients.get( client_name )
+        except Exception:
+            self.del_client(client_name)
+            return    
 
     def get_a_client_queue(self, client_name):
         '''
@@ -159,7 +195,11 @@ class Server:
         :param client_name: string, name of client
         :return: Queue, outgoing queue for specified client 
         '''
-        return self.clients[client_name]["queue"]
+        try:
+            return self.clients[client_name]["queue"]
+        except Exception:
+            # print(f"client {client_name} disconnected")
+            return
 
     def get_all_clients_names(self):
         '''
@@ -175,37 +215,25 @@ class Server:
         '''
         return list( self.get_clients().values() )
 
-    ####################### TRANSFER DATA #######################
+    #~##################### TRANSFER DATA #######################
     async def route_to_client_send_queue( self ):
         '''
         moves commands in outgoing queue to client queues. Client queue
         decided by contents in second half of command tupple, client name
         if none, sends to all clients
         '''
-        while True:
-            cmd, client = await self.get_output_queue().get()
-            print("attempting route from board-out to to-client queues")
+        try:
+            while True:
+                cmd, client = await self.get_output_queue().get()
 
-            if client is None:
-                for client in self.get_all_clients_info():
-                    await client['queue'].put( cmd )
-            else:
-                await self.get_a_client_queue( client ).put(cmd)
-   #                              
-                # error? print? both? "client closed"
-
-        #             for client in client_threads:
-        #                 cli, sock_connector = client
-        #                 try:
-        #                     # try:
-        #                     #     # udata = unpack( '!H', data )
-        #                     #     # print( 'sending:', data, bin(udata) )
-        #                     # except:
-        #                     #     # print( 'sending:', data )
-        #                     sock_connector.sendall( data )
-        #                 except OSError:
-        #                     print('socket was closed pre-maturely')
-        #                     sys.exit()    
+                if client is None:
+                    for client in self.get_all_clients_info():
+                        await client['queue'].put( cmd )
+                else:
+                    await self.get_a_client_queue( client ).put(cmd)
+        except Exception:
+            # print( "cancelled task" )
+            return
 
     async def receive_from_client( self, client_name ) -> None:
         '''
@@ -214,34 +242,43 @@ class Server:
         if disconnected.
         :param client_name: string, client name of relevant client
         '''
-        reader = self.get_a_client_info( client_name )['reader']
-        # get raw data
-        while True:
-            raw_data = await reader.read( self.BUF_SIZE )
-            # print("raw data recieved:", raw_data)
+        try:
+            reader = self.get_a_client_info( client_name )['reader']
+        except Exception:
+            self.del_client(client_name)
+            return
 
-            if raw_data:
-                data = unpack( constants.REG_PACK_FLAG, raw_data )[0]
-            else:
-                self.del_client(client_name)
-                # print(f"client {client_name} disconnected")
-                break
-          
-            print( "client:", client_name, "raw data recieved:", raw_data, "unpacked:", data, bin(data) )
+        try:
+            while True:
+                raw_data = await reader.read( self.BUF_SIZE )
 
-            await self.input_queue.put( (data, client_name) )
-            # print("put cmd into input queue")
+                try:
+                    data = unpack( constants.REG_PACK_FLAG, raw_data )[0]
+                except Exception:
+                    self.del_client(client_name)
+                    break
+
+                await self.input_queue.put( (data, client_name) )
+        except Exception:
+            self.del_client(client_name)
+            return
 
     async def send_to_client(self, client_name):
         '''
         takes commands in *client specific* outgoing queue and sends to client
         :param client_name: string, client name of relevant client
         '''
-        queue = self.get_a_client_info( client_name )['queue']
-        writer = self.get_a_client_info( client_name )['writer']
-        
-        while True:
-            cmd = await queue.get()
-            # print("got cmd from to-client queue of", client_name)
-            writer.write( cmd )
-            await writer.drain()
+        try:
+            queue = self.get_a_client_info( client_name )['queue']
+            writer = self.get_a_client_info( client_name )['writer']
+        except Exception:
+            self.del_client( client_name )
+            return
+        try:
+            while True:
+                cmd = await queue.get()
+                writer.write( cmd )
+                await writer.drain()
+        except Exception:
+            self.del_client( client_name )
+            return
