@@ -7,6 +7,7 @@ from .cls.Treasure import Treasure
 from .cls.Barrier import Barrier
 from .cls. CustExcept import  RetrievalError, InvalidMoveError
 
+
 # Create your models here.
 
 class BoardData(models.Model):
