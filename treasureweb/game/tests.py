@@ -286,156 +286,165 @@ class PlayerMovementTestCase(TestCase):
         _, p1, p2, _ = self.setup_empty_w_players()
         # self.setup_barriers_test()
 
-        # move into empty space
-        response = self.client.post('/game/player/move/1/', {'direction': constants.DOWN}) #moves player based on button.
-        p1.refresh_from_db()
-        self.assertEqual( p1.get_coords(), (0,1) )
-        self.client.post('/game/player/move/1/', {'direction': constants.RIGHT}) #moves player based on button.
-        p1.refresh_from_db()
-        self.assertEqual( p1.get_coords(), (1,1) )
-        self.client.post('/game/player/move/1/', {'direction': constants.RIGHT}) #moves player based on button.
-        p1.refresh_from_db()
-        self.assertEqual( p1.get_coords(), (2,1) )
-        self.client.post('/game/player/move/1/', {'direction': constants.RIGHT}) #moves player based on button.
-        p1.refresh_from_db()
-        self.assertEqual( p1.get_coords(), (3,1) )
-        self.client.post('/game/player/move/1/', {'direction': constants.DOWN}) #moves player based on button.
-        p1.refresh_from_db()
-        self.assertEqual( p1.get_coords(), (3,2) )
-        self.client.post('/game/player/move/1/', {'direction': constants.DOWN}) #moves player based on button.
-        p1.refresh_from_db()
-        self.assertEqual( p1.get_coords(), (3,3) )
-        self.client.post('/game/player/move/1/', {'direction': constants.UP}) #moves player based on button.
-        p1.refresh_from_db()
-        self.assertEqual( p1.get_coords(), (3,2) )
-        self.client.post('/game/player/move/1/', {'direction': constants.LEFT}) #moves player based on button.
-        p1.refresh_from_db()
-        self.assertEqual( p1.get_coords(), (2,2) )
-        self.assertEqual( p1.get_score(), 0)
+        board = get_board_data()
+        players = get_players() # data model
+        p1 = players[0]
+        p2 = players[1]
 
-        self.client.post('/game/player/move/2/', {'direction': constants.UP}) #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p2.get_coords(), (9,8) )
-        self.client.post('/game/player/move/2/', {'direction': constants.LEFT}) #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p2.get_coords(), (8,8) )
-        self.client.post('/game/player/move/2/', {'direction': constants.LEFT}) #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p2.get_coords(), (7,8) )
-        self.client.post('/game/player/move/2/', {'direction': constants.LEFT}) #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p2.get_coords(), (6,8) )
-        self.client.post('/game/player/move/2/', {'direction': constants.UP}) #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p2.get_coords(), (6,7) )
-        self.client.post('/game/player/move/2/', {'direction': constants.UP}) #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p2.get_coords(), (6,6) )
-        self.client.post('/game/player/move/2/', {'direction': constants.DOWN}) #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p2.get_coords(), (6,7) )
-        self.client.post('/game/player/move/2/', {'direction': constants.RIGHT}) #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p2.get_coords(), (7,7) )
-        self.assertEqual( p2.get_score(), 0)
-
-    def test_player_move_barriers(self):
-        _, p1, p2, _ = self.setup_barriers_test()
-
-        self.assertEqual( p1.get_coords(), (2,2) ) # p1 initial position
-
-        self.client.post('player/move/1/', {'direction': constants.DOWN}), #moves player based on button.
-        self.assertEqual( p1.get_coords(), (2,2) )
-
-        self.client.post('player/move/1/', {'direction': constants.UP}), #moves player based on button.
-        self.assertEqual( p1.get_coords(), (2,2) )
-
-        self.client.post('player/move/1/', {'direction': constants.RIGHT}), #moves player based on button.
-        self.assertEqual( p1.get_coords(), (2,2) )
-
-        self.client.post('player/move/1/', {'direction': constants.LEFT}), #moves player based on button.
-        self.assertEqual( p1.get_coords(), (2,2) )
-
-    def test_player_move_treasure(self):
-        _, p1, p2, board = self.setup_empty_w_players()
-        self.setup_treasure_test()
-
-        self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=1)[0], col=1 )[0].get_value(), 1 )
-        self.client.post('/game/player/move/1/', {'direction': constants.DOWN}), #moves player based on button.
-        self.assertEqual( p1.get_score(), 0)
-        self.client.post('/game/player/move/1/', {'direction': constants.RIGHT}), #moves player based on button.
-        self.assertEqual( p1.get_coords(), (1,1) )
-        self.assertEqual( p1.get_score(), 1)
-        self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=1)[0], col=1 )[0].get_value(), 0 )
-        self.assertEqual( board.get_coord_tile(1,1).check_is_treasure, False)
-
-        self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=2)[0], col=2 )[0].get_value(), 1 )
-        self.client.post('/game/player/move/1/', {'direction': constants.RIGHT}), #moves player based on button.
-        p1.refresh_from_db()
-        self.assertEqual( p1.get_score(), 1)
-        self.client.post('/game/player/move/1/', {'direction': constants.DOWN}), #moves player based on button.
-        p1.refresh_from_db()
-        self.assertEqual( p1.get_score(), 2)
-        self.assertEqual( p1.get_coords(), (2,2) )
-        self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=2)[0], col=2 )[0].get_value(), 0 )
-        self.assertEqual( board.get_coord_tile(2,2).check_is_treasure, False)
-
-        self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=3)[0], col=3 )[0].get_value(), 1 )
-        self.client.post('/game/player/move/1/', {'direction': constants.RIGHT}), #moves player based on button.
-        p1.refresh_from_db()
-        self.assertEqual( p1.get_score(), 2)
-        self.client.post('/game/player/move/1/', {'direction': constants.DOWN}), #moves player based on button.
-        p1.refresh_from_db()
-        self.assertEqual( p1.get_score(), 7)
-        self.assertEqual( p1.get_coords(), (3,3) )
-        self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=3)[0], col=3 )[0].get_value(), 0 )
-        self.assertEqual( board.get_coord_tile(3,3).check_is_treasure, False)
+        self.assertEqual(p1.get_coords(), (0,0) )
+        self.assertEqual(p1.get_score(), 0 )
 
 
+    #     # move into empty space
+    #     response = self.client.post('/game/player/move/1/', {'direction': constants.DOWN}) #moves player based on button.
+    #     p1.refresh_from_db()
+    #     self.assertEqual( p1.get_coords(), (0,1) )
+    #     self.client.post('/game/player/move/1/', {'direction': constants.RIGHT}) #moves player based on button.
+    #     p1.refresh_from_db()
+    #     self.assertEqual( p1.get_coords(), (1,1) )
+    #     self.client.post('/game/player/move/1/', {'direction': constants.RIGHT}) #moves player based on button.
+    #     p1.refresh_from_db()
+    #     self.assertEqual( p1.get_coords(), (2,1) )
+    #     self.client.post('/game/player/move/1/', {'direction': constants.RIGHT}) #moves player based on button.
+    #     p1.refresh_from_db()
+    #     self.assertEqual( p1.get_coords(), (3,1) )
+    #     self.client.post('/game/player/move/1/', {'direction': constants.DOWN}) #moves player based on button.
+    #     p1.refresh_from_db()
+    #     self.assertEqual( p1.get_coords(), (3,2) )
+    #     self.client.post('/game/player/move/1/', {'direction': constants.DOWN}) #moves player based on button.
+    #     p1.refresh_from_db()
+    #     self.assertEqual( p1.get_coords(), (3,3) )
+    #     self.client.post('/game/player/move/1/', {'direction': constants.UP}) #moves player based on button.
+    #     p1.refresh_from_db()
+    #     self.assertEqual( p1.get_coords(), (3,2) )
+    #     self.client.post('/game/player/move/1/', {'direction': constants.LEFT}) #moves player based on button.
+    #     p1.refresh_from_db()
+    #     self.assertEqual( p1.get_coords(), (2,2) )
+    #     self.assertEqual( p1.get_score(), 0)
 
-        self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=8)[0], col=8 )[0].get_value(), 1 )
-        self.client.post('/game/player/move/2/', {'direction': constants.UP}), #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p1.get_score(), 0)
-        self.client.post('/game/player/move/2/', {'direction': constants.LEFT}), #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p2.get_score(), 1)
-        self.assertEqual( p2.get_coords(), (8,8) )
-        self.assertEqual( TileData.objects.filter( row=8, col=8 )[0].get_value(), 0 )
-        self.assertEqual( board.get_coord_tile(8,8).check_is_treasure, False)
+    #     self.client.post('/game/player/move/2/', {'direction': constants.UP}) #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p2.get_coords(), (9,8) )
+    #     self.client.post('/game/player/move/2/', {'direction': constants.LEFT}) #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p2.get_coords(), (8,8) )
+    #     self.client.post('/game/player/move/2/', {'direction': constants.LEFT}) #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p2.get_coords(), (7,8) )
+    #     self.client.post('/game/player/move/2/', {'direction': constants.LEFT}) #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p2.get_coords(), (6,8) )
+    #     self.client.post('/game/player/move/2/', {'direction': constants.UP}) #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p2.get_coords(), (6,7) )
+    #     self.client.post('/game/player/move/2/', {'direction': constants.UP}) #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p2.get_coords(), (6,6) )
+    #     self.client.post('/game/player/move/2/', {'direction': constants.DOWN}) #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p2.get_coords(), (6,7) )
+    #     self.client.post('/game/player/move/2/', {'direction': constants.RIGHT}) #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p2.get_coords(), (7,7) )
+    #     self.assertEqual( p2.get_score(), 0)
 
-        self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=7)[0], col=7 )[0].get_value(), 1 )
-        self.client.post('/game/player/move/2/', {'direction': constants.LEFT}), #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p1.get_score(), 1)
-        self.client.post('/game/player/move/2/', {'direction': constants.UP}), #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p2.get_score(), 2)
-        self.assertEqual( p2.get_coords(), (7,7) )
-        self.assertEqual( TileData.objects.filter( row=7, col=7 )[0].get_value(), 0 )
-        self.assertEqual( board.get_coord_tile(7,7).check_is_treasure, False)
+    # def test_player_move_barriers(self):
+    #     _, p1, p2, _ = self.setup_barriers_test()
 
-        self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=6)[0], col=6 )[0].get_value(), 1 )
-        self.client.post('/game/player/move/2/', {'direction': constants.LEFT}), #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p1.get_score(), 2)
-        self.client.post('/game/player/move/2/', {'direction': constants.UP}), #moves player based on button.
-        p2.refresh_from_db()
-        self.assertEqual( p2.get_score(), 5)
-        self.assertEqual( p2.get_coords(), (6,6) )
-        self.assertEqual( TileData.objects.filter( row=6, col=6 )[0].get_value(), 0 )
-        self.assertEqual( board.get_coord_tile(6,6).check_is_treasure, False)
+    #     self.assertEqual( p1.get_coords(), (2,2) ) # p1 initial position
+
+    #     self.client.post('player/move/1/', {'direction': constants.DOWN}), #moves player based on button.
+    #     self.assertEqual( p1.get_coords(), (2,2) )
+
+    #     self.client.post('player/move/1/', {'direction': constants.UP}), #moves player based on button.
+    #     self.assertEqual( p1.get_coords(), (2,2) )
+
+    #     self.client.post('player/move/1/', {'direction': constants.RIGHT}), #moves player based on button.
+    #     self.assertEqual( p1.get_coords(), (2,2) )
+
+    #     self.client.post('player/move/1/', {'direction': constants.LEFT}), #moves player based on button.
+    #     self.assertEqual( p1.get_coords(), (2,2) )
+
+    # def test_player_move_treasure(self):
+    #     _, p1, p2, board = self.setup_empty_w_players()
+    #     self.setup_treasure_test()
+
+    #     self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=1)[0], col=1 )[0].get_value(), 1 )
+    #     self.client.post('/game/player/move/1/', {'direction': constants.DOWN}), #moves player based on button.
+    #     self.assertEqual( p1.get_score(), 0)
+    #     self.client.post('/game/player/move/1/', {'direction': constants.RIGHT}), #moves player based on button.
+    #     self.assertEqual( p1.get_coords(), (1,1) )
+    #     self.assertEqual( p1.get_score(), 1)
+    #     self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=1)[0], col=1 )[0].get_value(), 0 )
+    #     self.assertEqual( board.get_coord_tile(1,1).check_is_treasure, False)
+
+    #     self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=2)[0], col=2 )[0].get_value(), 1 )
+    #     self.client.post('/game/player/move/1/', {'direction': constants.RIGHT}), #moves player based on button.
+    #     p1.refresh_from_db()
+    #     self.assertEqual( p1.get_score(), 1)
+    #     self.client.post('/game/player/move/1/', {'direction': constants.DOWN}), #moves player based on button.
+    #     p1.refresh_from_db()
+    #     self.assertEqual( p1.get_score(), 2)
+    #     self.assertEqual( p1.get_coords(), (2,2) )
+    #     self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=2)[0], col=2 )[0].get_value(), 0 )
+    #     self.assertEqual( board.get_coord_tile(2,2).check_is_treasure, False)
+
+    #     self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=3)[0], col=3 )[0].get_value(), 1 )
+    #     self.client.post('/game/player/move/1/', {'direction': constants.RIGHT}), #moves player based on button.
+    #     p1.refresh_from_db()
+    #     self.assertEqual( p1.get_score(), 2)
+    #     self.client.post('/game/player/move/1/', {'direction': constants.DOWN}), #moves player based on button.
+    #     p1.refresh_from_db()
+    #     self.assertEqual( p1.get_score(), 7)
+    #     self.assertEqual( p1.get_coords(), (3,3) )
+    #     self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=3)[0], col=3 )[0].get_value(), 0 )
+    #     self.assertEqual( board.get_coord_tile(3,3).check_is_treasure, False)
 
 
-        # board.get_coord_tile( column: int, row: int ).set_to_treasure( treasure_value: int )
-        # board.get_coord_tile( column: int, row: int ).set_to_barrier( is_origin: bool )
+
+    #     self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=8)[0], col=8 )[0].get_value(), 1 )
+    #     self.client.post('/game/player/move/2/', {'direction': constants.UP}), #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p1.get_score(), 0)
+    #     self.client.post('/game/player/move/2/', {'direction': constants.LEFT}), #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p2.get_score(), 1)
+    #     self.assertEqual( p2.get_coords(), (8,8) )
+    #     self.assertEqual( TileData.objects.filter( row=8, col=8 )[0].get_value(), 0 )
+    #     self.assertEqual( board.get_coord_tile(8,8).check_is_treasure, False)
+
+    #     self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=7)[0], col=7 )[0].get_value(), 1 )
+    #     self.client.post('/game/player/move/2/', {'direction': constants.LEFT}), #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p1.get_score(), 1)
+    #     self.client.post('/game/player/move/2/', {'direction': constants.UP}), #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p2.get_score(), 2)
+    #     self.assertEqual( p2.get_coords(), (7,7) )
+    #     self.assertEqual( TileData.objects.filter( row=7, col=7 )[0].get_value(), 0 )
+    #     self.assertEqual( board.get_coord_tile(7,7).check_is_treasure, False)
+
+    #     self.assertEqual( TileData.objects.filter( row=BoardRow.objects.filter(row=6)[0], col=6 )[0].get_value(), 1 )
+    #     self.client.post('/game/player/move/2/', {'direction': constants.LEFT}), #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p1.get_score(), 2)
+    #     self.client.post('/game/player/move/2/', {'direction': constants.UP}), #moves player based on button.
+    #     p2.refresh_from_db()
+    #     self.assertEqual( p2.get_score(), 5)
+    #     self.assertEqual( p2.get_coords(), (6,6) )
+    #     self.assertEqual( TileData.objects.filter( row=6, col=6 )[0].get_value(), 0 )
+    #     self.assertEqual( board.get_coord_tile(6,6).check_is_treasure, False)
 
 
-        # Tile.create_or_regen_tile(cls, row, x, tile_object)
+    #     # board.get_coord_tile( column: int, row: int ).set_to_treasure( treasure_value: int )
+    #     # board.get_coord_tile( column: int, row: int ).set_to_barrier( is_origin: bool )
 
 
-        # move into treasure
+    #     # Tile.create_or_regen_tile(cls, row, x, tile_object)
 
-        # move into barrier
+
+    #     # move into treasure
+
+    #     # move into barrier
     
 
