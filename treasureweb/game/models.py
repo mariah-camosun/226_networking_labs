@@ -29,6 +29,16 @@ class BoardData(models.Model):
         )
         board_data.save()
 
+        # create player 'stubs' to attach location to, will be rebuilt after
+        players = board_object.get_players()
+        board_data = BoardData.objects.all()[0]
+
+        # print( "pre-attaching, players from obj",  players[0].get_symbol(), players[0].get_coords() )
+        # print( "pre-attaching, players from obj",  players[1].get_symbol(), players[1].get_coords() )
+
+        PlayerData.create_locnless_player( "One", (players[0].get_symbol()), board_data)
+        PlayerData.create_locnless_player( "Two", (players[1].get_symbol()), board_data)
+        
         size = board_data.size
         # copy over rows and tiles (columns)
         for y in range(size):
@@ -37,13 +47,11 @@ class BoardData(models.Model):
                 TileData.create_or_regen_tile( row, x, board_object.get_coord_tile( x, y ))
 
         #copy over players & update players' tile
-        players = board_object.get_players()
-
         x1, y1 = players[0].get_coords()
         x2, y2 = players[1].get_coords()
 
-        PlayerData.create_or_regen_player_at( "One", players[0].get_symbol(), x1, y1, board_data)
-        PlayerData.create_or_regen_player_at( "Two", players[1].get_symbol(), x2, y2, board_data)
+        PlayerData.create_or_regen_player_at( "One", players[0].get_symbol(), x1, y1, board_data, board_object)
+        PlayerData.create_or_regen_player_at( "Two", players[1].get_symbol(), x2, y2, board_data, board_object)
 
         board_data.full_clean()
         board_data.save()
@@ -163,21 +171,27 @@ class PlayerData(models.Model):
     score=models.IntegerField()
     board=models.ForeignKey(BoardData, on_delete=models.CASCADE)
 
-    class meta:
+    class Meta:
         ordering = ['symbol']
 
     def __str__(self):
-        x, y = self.get_coords()
-        return f'{self.name} {self.symbol} @ ({x},{y})'
+        try:
+            x, y = self.get_coords()
+            return f'{self.name} {self.symbol} @ ({x},{y})'
+        except TileData.DoesNotExist:
+            return f'{self.name} {self.symbol} @ (unplaced)'
 
     @classmethod
-    def create_or_regen_player_at(cls, name, symbol, x, y, board_data):
+    @transaction.atomic
+    def create_or_regen_player_at(cls, name, symbol, x, y, board_data, board_obj):
 
         # currently get around move restriction by deleting the old player
         # and creating a brand new one. Wont work well if/once multi-game comes into consideration
         players = cls.objects.order_by('pk').select_for_update().filter(symbol=symbol).delete()
         player = cls(board=board_data, name=name, symbol=symbol, score=0)
         player.save()
+        board_player = board_obj.get_player( (int)(symbol))
+        board_obj.get_coord_tile(x,y).set_to_player(board_player)
 
         locn = TileData.objects.select_for_update().filter( col=x, row__row=y) # builds from successful board obj, should never hit the error
         locn = locn[0]
@@ -190,16 +204,31 @@ class PlayerData(models.Model):
         player.save()
         return player
 
+    @classmethod
+    @transaction.atomic
+    def create_locnless_player(cls, name, symbol, board_data):
+
+        # currently get around move restriction by deleting the old player
+        # and creating a brand new one. Wont work well if/once multi-game comes into consideration
+        players = cls.objects.order_by('pk').select_for_update().filter(symbol=symbol).delete()
+        player = cls(board=board_data, name=name, symbol=symbol, score=0)
+        player.save()
+
+        player.full_clean()
+        player.save()
+        return player
+
     def get_coords(self):
         '''
         returns a tuple (x,y) coordinates of player
         '''
         return self.tiledata.get_coords()
     def get_tile(self):
-        tile = self.tiledata[0]
-        if len(tile) > 1:
-            raise RetrievalError('Problem retrieving player tile data')
+        tile = self.tiledata
         return tile
+        # if len(tile) > 1:
+        #     raise RetrievalError('Problem retrieving player tile data')
+        # return tile
 
     @transaction.atomic
     def set_new_coords(self, x, y):
@@ -230,7 +259,7 @@ class PlayerData(models.Model):
 
     @transaction.atomic
     def clear_score(self):
-        self.scsore = 0
+        self.score = 0
         self.save()
 
     @transaction.atomic
@@ -256,10 +285,10 @@ class TileData(models.Model):
 
     @classmethod
     def create_or_regen_tile(cls, row, x, tile_object): #note NOT TileData
-        tiles = cls.objects.order_by('pk').select_for_update().filter( col=x, row=row )
+        # tiles = cls.objects.order_by('pk').select_for_update().filter( col=x, row=row )
         
-        if tiles:
-            cls.objects.select_for_update().filter( col=x, row=row ).delete()
+        # if tiles:
+        cls.objects.select_for_update().filter( col=x, row=row ).delete()
         
         tile_data = cls( row = row, col = x )
         tile_data.save()
@@ -272,11 +301,18 @@ class TileData(models.Model):
 
         is_barrier, _ = tile_object.check_if_barrier()
         val = tile_object.check_is_treasure()
+        is_player = tile_object.check_is_player()
+        p_num = ''
+        if is_player:
+            p_num = obj.get_symbol()
 
         if is_barrier:
             tile_data.set_barrier()
         elif val:
             tile_data.set_value_treasure( val )
+        elif p_num:
+            p = PlayerData.objects.filter( symbol=p_num )[0]
+            tile_data.set_has_player(p)
         # player will change symbol of location and link when placed
         # elif obj.check_is_player(): 
 
@@ -320,15 +356,16 @@ class TileData(models.Model):
 
     @transaction.atomic
     def set_new_player( self, player ):
-        if (self.is_barrier or self.player_here or self.value > 0):
+        if (self.is_barrier or self.value > 0):
             raise InvalidMoveError
-            return
 
         self.player_here = player
         self.save()
 
     @transaction.atomic
     def set_has_player( self, player ):
+        tile_i = player.tiledata
+        tile_i.clear_tile()
         self.clear_tile()
         self.player_here = player
         self.save()
