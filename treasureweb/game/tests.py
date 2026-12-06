@@ -76,8 +76,12 @@ class PlayerMovementTestCase(TestCase):
         data = BoardData.create_or_regen_game( board )
         
         players_data = PlayerData.objects.all()
+        self.assertEqual( players_data.count(), 2)
         p1 = players_data[0]
         p2 = players_data[1]
+
+        tiles = TileData.objects.all()
+        self.assertEqual( tiles.count(), 100)
 
         self.assertEqual( p1.get_score(), 0 )
         self.assertEqual( p2.get_score(), 0 )
@@ -96,12 +100,6 @@ class PlayerMovementTestCase(TestCase):
         p2.set_new_coords(9,9)
         p2.refresh_from_db()
         self.assertEqual( p2.get_coords(), (9,9) )
-        
-    def add_barriers():
-        pass
-
-    def add_treasures():
-        pass
 
     def test_player_move_normal(self):
         print("basic move test")
