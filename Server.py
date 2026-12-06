@@ -14,6 +14,9 @@ input_queue, and will accept commands from an output_queue and send those to cli
 
 command interpretation is handled by main program
 server instances must be created, and then '.start()'ed to run 
+
+command interpretation is handled by main program
+server instances must be created, and then '.start()'ed to run 
 '''
     # MIN_PACK_BYTES = 2
     # member functions
