@@ -157,7 +157,7 @@ def build_game_frame( request, header_text, player_symbol=None ):
 
     try:
         output += build_game_parag()
-    except Error as e:
+    except Exception as e:
         output +=  str(e)
 
     if (player_symbol):
