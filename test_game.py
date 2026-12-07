@@ -1,10 +1,10 @@
-import game.treasureweb.game.gameProg.constants as constants
 import pytest
-from game.treasureweb.game.gameProg.Board import Board
-from game.treasureweb.game.gameProg.Player import Player
-from game.treasureweb.game.gameProg.Barrier import Barrier
-from game.treasureweb.game.gameProg.Treasure import Treasure
-from game.treasureweb.game.gameProg.Tile import Tile
+import treasureweb.game.cls.constants as constants
+from treasureweb.game.cls.Board import Board
+from treasureweb.game.cls.Player import Player
+from treasureweb.game.cls.Barrier import Barrier
+from treasureweb.game.cls.Treasure import Treasure
+from treasureweb.game.cls.Tile import Tile
 
 def set_monkeypatch( input_values, monkeypatch ):
     user_inputs = iter( input_values )
