@@ -1,0 +1,33 @@
+<form method='POST' action='/game/player/move/{{ symbol }}/'>
+    {% csrf_token %}
+
+    <div style='display: flex; flex-direction: column; align-items: center;'>
+        <button name='direction' value='{{ constants.UP }}' 
+                style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'>
+            &uarr;
+        </button>
+
+        <div style='display: flex; align-content: center; align-items: center;'>
+            <button name='direction' value='{{ constants.LEFT }}'
+                    style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'>
+                <span style='position: relative; top: -0.3rem;'>
+                    &larr;
+                </span>
+            </button>
+
+            <p style='width: 3em; flex: none; text-align: center; margin: 0;'> {{ symbol }} </p>
+
+            <button name='direction' value='{{ constants.RIGHT }}'
+                    style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'>
+                <span style='position: relative; top: -0.3rem;'>
+                    &rarr;
+                </span>
+            </button>
+        </div>
+
+        <button name='direction' value='{{ constants.DOWN }}'
+                style='width: 3rem; height: 3rem; flex: none; font-size: 2em; margin:0;'>
+            &darr;
+        </button>
+    </div>
+</form>

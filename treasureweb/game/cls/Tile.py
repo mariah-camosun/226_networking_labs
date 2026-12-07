@@ -1,6 +1,6 @@
-from Barrier import Barrier
-from Treasure import Treasure
-from Player import Player
+from .Barrier import Barrier
+from .Treasure import Treasure
+from .Player import Player
 
 class Tile:
     

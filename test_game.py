@@ -1,10 +1,10 @@
-import constants
 import pytest
-from Board import Board
-from Player import Player
-from Barrier import Barrier
-from Treasure import Treasure
-from Tile import Tile
+import treasureweb.game.cls.constants as constants
+from treasureweb.game.cls.Board import Board
+from treasureweb.game.cls.Player import Player
+from treasureweb.game.cls.Barrier import Barrier
+from treasureweb.game.cls.Treasure import Treasure
+from treasureweb.game.cls.Tile import Tile
 
 def set_monkeypatch( input_values, monkeypatch ):
     user_inputs = iter( input_values )

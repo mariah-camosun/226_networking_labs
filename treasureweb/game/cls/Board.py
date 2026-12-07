@@ -1,11 +1,30 @@
 import random
-from Tile import Tile
+from .Tile import Tile
 from typing import TYPE_CHECKING
-from Player import Player
+from .Player import Player
 
 class Board:
 # TODO
 # [ ] fix functions that pass in unneccessary variables (eg. board_size)
+
+    def __init__(self, size: int):
+
+        try:
+            self.validate_size( size )
+        except TypeError as details:
+            print(details)
+            raise
+        except ValueError as details:
+            print(details)
+            raise
+        else:
+            self.size = size
+            self.set_tile_count( size*size )
+
+        self.make_empty_board( size )
+        self.players = [ ]        
+        p1 = self.make_initial_player()
+        p2 = self.make_new_player()        
 
     def __init__(self, size: int, barrier_number: int, treasure_number: int)->None:
         '''
@@ -80,17 +99,27 @@ class Board:
 
         :return: str, current board state
         '''
-        output = "\n"
+        output = ""
         for row in self.grid:
             for tile in row:
                 output += tile.__str__()
                 output += "  "
-            output += "\n"
+            output += "<br>"
         # output += "\nnum treasures remaining: " + (str)(self.treasure_count) + "\n"
         # output += self.report_player_scores()
         return output
 
 # init functions
+    @classmethod
+    def init_empty_board(cls, size):
+        board = cls.__new__(cls)
+        board.make_empty_board( size )
+
+        board.players = [ ]        
+        p1 = board.make_initial_player()
+        p2 = board.make_new_player()    
+        return board
+
     def make_empty_board(self, size):
         '''
         make an empty board of size x size tiles
@@ -112,6 +141,7 @@ class Board:
 
         for item in range( size ):
             self.grid.append( [ Tile() for _ in range (size) ] )
+
     @classmethod
     def new_max_board( cls, size ):
         '''
@@ -298,7 +328,7 @@ class Board:
     #no set_players() - instead, make_new_player()
 
     def get_player( self, player_number )->Player:
-        return self.get_players()[player_number - 1]
+        return self.get_players()[ int(player_number) - 1]
 
     def get_tile_count( self )->int:
         '''
