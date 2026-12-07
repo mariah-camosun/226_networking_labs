@@ -60,7 +60,7 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware'
 ]
 
-ROOT_URLCONF = 'treasureweb.urls'
+ROOT_URLCONF = 'treasureweb.treasureweb.urls'
 
 TEMPLATES = [
     {
@@ -77,7 +77,7 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = 'treasureweb.wsgi.application'
+WSGI_APPLICATION = 'treasureweb.treasureweb.wsgi.application'
 
 
 # Database
