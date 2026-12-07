@@ -27,7 +27,7 @@ def get_board_data():
 
     :return board_data object:
     '''
-    board = BoardData.objects.select_for_update().all()
+    board = BoardData.objects.all()
 
     if not board:
         raise RetrievalError( 'No Current Game')
@@ -54,7 +54,7 @@ def get_players():
 
         :return array of player_data entries:
         '''
-        players = PlayerData.objects.select_for_update().all()
+        players = PlayerData.objects.all()
 
         if (not players or len( players ) < 2 ):
             raise RetrievalError( 'Missing players')
@@ -69,7 +69,7 @@ def get_player(symbol):
 
         :return player_data entry:
         '''        
-        players = PlayerData.objects.select_for_update().filter( symbol=symbol ) 
+        players = PlayerData.objects.filter( symbol=symbol ) 
 
         if (not players or len( players ) < 1 ):
             raise RetrievalError( 'Missing player')
