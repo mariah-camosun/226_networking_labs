@@ -8,6 +8,11 @@ pytest = "*"
 coverage = "*"
 cryptography = "*"
 django = "*"
+dj-database-url = "*"
+psycopg2-binary = "*"
+daphne = "*"
+whitenoise = "*"
+flake8 = "*"
 
 [dev-packages]
 
